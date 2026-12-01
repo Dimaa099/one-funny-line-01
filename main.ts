@@ -9,12 +9,28 @@ import { mkdirSync, writeFileSync } from "node:fs";
 const LINE =
   "My password manager forgot my password, so now we just stare at each other in silence.";
 
-// The gate allows 1-200 characters of UTF-8 text: refuse to write an
-// over-long line rather than ship an invalid entry.
-if ([...LINE].length > 200 || LINE.trim().length === 0) {
-  throw new Error(`Line is ${[...LINE].length} chars; must be 1-200.`);
+// The gate allows exactly one line of 1-200 characters of UTF-8 text.
+// Validate before writing: over-long, empty, or multi-line content would
+// ship an invalid entry, so refuse loudly instead of writing it.
+const MAX_CHARS = 200;
+
+function validateLine(line: string): void {
+  const chars = [...line];
+  if (chars.length === 0 || chars.length > MAX_CHARS) {
+    throw new Error(`Line is ${chars.length} chars; must be 1-${MAX_CHARS}.`);
+  }
+  if (line.trim().length === 0 || /[\r\n]/.test(line)) {
+    throw new Error("Line must be a single non-blank line.");
+  }
 }
 
-mkdirSync("/output", { recursive: true });
-writeFileSync("/output/entry.txt", LINE + "\n", "utf8");
+// Write the validated line plus a trailing newline, creating /output
+// if the harness has not done so yet.
+function writeEntryLine(line: string): void {
+  validateLine(line);
+  mkdirSync("/output", { recursive: true });
+  writeFileSync("/output/entry.txt", line + "\n", "utf8");
+}
+
+writeEntryLine(LINE);
 console.log(`Wrote ${LINE.length} chars to /output/entry.txt`);
